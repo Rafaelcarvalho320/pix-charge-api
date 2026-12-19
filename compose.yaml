@@ -1,0 +1,27 @@
+# For local development only: the password below is public.
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: pix
+      POSTGRES_PASSWORD: local-only
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d pix"]
+      interval: 2s
+      retries: 20
+
+  migrate:
+    build: .
+    command: ["alembic", "upgrade", "head"]
+    environment: &environment
+      PIX_CHARGE_DATABASE_URL: postgresql+asyncpg://postgres:local-only@db/pix
+      PIX_CHARGE_SANDBOX: "true"
+    depends_on:
+      db: { condition: service_healthy }
+
+  api:
+    build: .
+    environment: *environment
+    ports: ["127.0.0.1:8000:8000"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
